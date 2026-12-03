@@ -25,7 +25,7 @@ Ranks bank accounts by money-laundering risk with supervised and unsupervised mo
    - Isolation Forest: unsupervised anomaly detection, no labels
    - XGBoost: supervised, `scale_pos_weight` for class imbalance, early stopping on PR-AUC
 4. **Explainability**: per-account feature contributions (XGBoost `pred_contribs`, equivalent to TreeSHAP) give the top drivers for each alert
-5. **LLM case summaries**: an evidence pack (score, drivers, account profile, transactions) goes to Claude with a grounded prompt, and a faithfulness check verifies that every number in the output traces back to the evidence
+5. **LLM case summaries**: an evidence pack (score, drivers, account profile, transactions) goes to Claude with a grounded prompt, a faithfulness check verifies that every number in the output traces back to the evidence, and a coverage check lists transactions the summary leaves out
 
 ## Results (test week, 372,889 accounts, 0.90% positive)
 
@@ -51,13 +51,15 @@ Takeaways:
 `src/llm_summary.py` writes a summary for each top alert ([example output](outputs/case_summaries.md)). Design choices aimed at known LLM limitations:
 - **Grounding**: the prompt allows only facts from the evidence pack and requires numbers to be quoted exactly
 - **No verdicts**: the model must not imply guilt; an alert is a reason to review, not a finding
-- **Faithfulness check**: every number in the generated text is matched against the evidence pack, and unmatched numbers are flagged as possible hallucinations
+- **Faithfulness check**: every number in the generated text is matched against the evidence pack, and unmatched numbers are flagged as possible hallucinations. Amounts of 100 or more must match to the cent
+- **Coverage check**: transactions in the evidence pack that the summary never mentions are listed for the reviewer
 - **Fallback**: without an `ANTHROPIC_API_KEY`, a rule-based template writes the summary, so the pipeline always runs end to end
 
 What the real run with Claude showed:
 - **The LLM caught a data inconsistency in my own pipeline.** Profile features excluded self-transfers (an account exchanging currency with itself) while the transaction list included them, and Claude flagged the mismatch ("the profile lists 3 outgoing transactions, but 4 are shown"). The evidence pack now labels self-transfers explicitly
 - **It surfaced patterns the features only hint at**, e.g. 15,362.86 USD received, exchanged to Yuan, and sent out as a Yuan payment worth exactly 15,362.86 USD the same day
 - **The faithfulness check flags derived numbers too**: "about 16.5 hours" (00:26 to 16:53) is correct but computed, so it is flagged for a reviewer to confirm. The check is a triage aid for human review, not a guarantee
+- **Accurate is not the same as complete**: checking Alert #1 against the raw transactions in SQL showed every number was right, but the summary left out a smaller payment to a second recipient. The faithfulness check cannot see omissions, so I added the coverage check
 
 ## Run it
 
@@ -82,16 +84,13 @@ MLflow run (parameters and test-week metrics):
 
 ![MLflow run](databricks/figures/mlflow_run.png)
 
-Delta tables and the raw-data volume in Unity Catalog:
-
-![Unity Catalog tables](databricks/figures/unity_catalog_tables.png)
-
 At 5M rows pandas is enough; the Spark version shows how the same logic runs when transaction volumes reach bank scale.
 
 ## Limitations and next steps
 
 - Synthetic data: patterns are cleaner than in real transactions, and there is no KYC or customer profile data
 - Labels mark any account touching a laundering transaction, which mixes originators, mules and recipients
+- The summary checks verify numbers and coverage, not context: a correct figure attached to the wrong field (a payment received described as sent) still passes
 - Next steps: graph features (counterparty risk, cycles, multi-hop paths), threshold choice based on investigator capacity, and an LLM agent that can query transaction history while drafting the summary
 
 ## Repository structure
@@ -106,6 +105,6 @@ At 5M rows pandas is enough; the Spark version shows how the same logic runs whe
 │   └── spark_features.py # PySpark version of data prep and features
 ├── databricks/
 │   ├── aml_pyspark_databricks.ipynb  # Databricks notebook with outputs: Delta tables, MLflow tracking
-│   └── figures/                      # MLflow run and Unity Catalog screenshots
+│   └── figures/                      # MLflow run screenshot
 └── outputs/              # metrics, figures, alert queue, case summaries, evidence packs
 ```

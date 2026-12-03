@@ -24,7 +24,7 @@ Account 0225215_8098DA930 (risk score 0.996, alert rank 1) received one ACH paym
 - Check the counterparties 007675_8093BA230 and 0210261_803B8BFC0 for links or prior alerts.
 - Ask the relationship team or customer about the purpose of the Yen payments.
 
-*Faithfulness check: all numbers traced to evidence*
+*Faithfulness check: all numbers traced to evidence. Coverage check: 3 of 4 transactions mentioned; not mentioned: OUT 1669.57 USD on 2022-09-08*
 
 ## Alert #2: 00908_80419CF40  (label: laundering)
 
@@ -47,7 +47,7 @@ Account 00908_80419CF40 (risk score 0.996, alert rank 2) received one ACH paymen
 - Examine the sender (0134939_80CE705C0) and recipients (018067_80467E970, 021611_8041A4DD0) for links or other alerts.
 - Request supporting documentation for the conversion and payments if concerns persist.
 
-*Faithfulness check: UNSUPPORTED numbers: 16.5*
+*Faithfulness check: UNSUPPORTED numbers: 16.5. Coverage check: 4 of 4 transactions mentioned*
 
 ## Alert #3: 0116904_8064A8D40  (label: laundering)
 
@@ -71,7 +71,7 @@ Account 0116904_8064A8D40 (model risk score 0.996, alert rank 3) had 6 transacti
 - Check the relationship and history with 001_8004BA030, 0016678_8064A8A20 and sender 0016792_8064A8610.
 - Compare the activity against the customer's KYC profile and expected behaviour.
 
-*Faithfulness check: all numbers traced to evidence*
+*Faithfulness check: all numbers traced to evidence. Coverage check: 4 of 5 transactions mentioned; not mentioned: OUT 3940.43 USD on 2022-09-10*
 
 ## Alert #4: 012_8010D4440  (label: laundering)
 
@@ -95,7 +95,7 @@ Account 012_8010D4440 (alert rank 4, model risk score 0.996) was flagged for 202
 - Check the customer's KYC profile and expected activity against this volume.
 - Review the recipient counterparties, and the purpose of the currency exchanges.
 
-*Faithfulness check: all numbers traced to evidence*
+*Faithfulness check: all numbers traced to evidence. Coverage check: 1 of 8 transactions mentioned; not mentioned: IN 14746.07 USD on 2022-09-06; IN 134.14 USD on 2022-09-06; OUT 2321.51 USD on 2022-09-06; IN 5162.15 USD on 2022-09-06; OUT 18721.33 USD on 2022-09-07; OUT 6942.71 USD on 2022-09-07; OUT 16509.39 USD on 2022-09-07*
 
 ## Alert #5: 001665_800F24BE0  (label: laundering)
 
@@ -119,4 +119,4 @@ Account 001665_800F24BE0 (alert rank 5, model risk score 0.995) received one ACH
 - Review KYC and expected activity, and any links between 023842_8019C0990, 011_800F27210 and 021258_8028E8460.
 - Request the customer's explanation or supporting documents if the review warrants it.
 
-*Faithfulness check: all numbers traced to evidence*
+*Faithfulness check: all numbers traced to evidence. Coverage check: 3 of 4 transactions mentioned; not mentioned: OUT 1485.93 USD on 2022-09-09*

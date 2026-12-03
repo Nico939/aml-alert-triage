@@ -8,6 +8,8 @@ case summary. Two guardrails address known LLM limitations:
     conclusions about guilt; the alert is a reason to investigate, not a finding.
   - Faithfulness check: every number in the generated summary is checked against the evidence
     pack. Numbers that cannot be traced back are flagged as possible hallucinations.
+  - Coverage check: transactions in the evidence pack that the summary never mentions are listed,
+    since a summary can be accurate and still leave something out.
 
 If ANTHROPIC_API_KEY is not set, a rule-based template writes the summary instead, so the
 pipeline runs end to end without an API key.
@@ -117,25 +119,67 @@ def summarise_with_template(pack):
 
 
 DATE_TIME = re.compile(r"\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}")
+ACCOUNT_ID = re.compile(r"\b\d+_[0-9A-F]{9}\b")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+AMOUNT_MIN = 100          # numbers at or above this are treated as money and must match exactly
+
+
+def _strip(text):
+    """Remove dates, clock times and account IDs so their digits are not read as numbers."""
+    return DATE_TIME.sub(" ", ACCOUNT_ID.sub(" ", text))
 
 
 def _numbers(text):
-    """All numbers in a piece of text, ignoring dates and clock times."""
-    return {float(n.replace(",", "")) for n in NUMBER.findall(DATE_TIME.sub(" ", text))}
+    """All numbers in a piece of text, ignoring dates, clock times and account IDs."""
+    return {float(n.replace(",", "")) for n in NUMBER.findall(_strip(text))}
 
 
 def faithfulness_check(text, pack):
-    """Flag numbers in the summary that do not match anything in the evidence pack."""
+    """Flag numbers in the summary that do not match anything in the evidence pack.
+
+    Amounts (>= AMOUNT_MIN) must match a value in the pack to the cent. Smaller numbers may differ
+    by 1% (rounded ratios, percentages), and counts under 10 are tolerated to avoid false alarms
+    on phrases like "2 currencies".
+    """
     allowed = _numbers(json.dumps(pack))
     allowed |= {round(a * 100, 1) for a in allowed if 0 <= a <= 1}     # 0.85 may be written as 85%
+    amounts = {round(a, 2) for a in allowed}
     unsupported = []
-    for raw in NUMBER.findall(DATE_TIME.sub(" ", text)):
+    for raw in NUMBER.findall(_strip(text)):
         n = float(raw.replace(",", ""))
-        if n in allowed or n < 10 or any(abs(n - a) <= 0.01 * max(abs(a), 1) for a in allowed):
-            continue          # small counts (e.g. "2 currencies") and rounding differences are tolerated
-        unsupported.append(raw)
+        if n >= AMOUNT_MIN:
+            ok = round(n, 2) in amounts
+        else:
+            ok = n < 10 or any(abs(n - a) <= 0.01 * max(abs(a), 1) for a in allowed)
+        if not ok:
+            unsupported.append(raw)
     return unsupported
+
+
+def coverage_check(text, pack):
+    """List transactions in the evidence pack that the summary never mentions.
+
+    A transaction counts as mentioned if its USD or native amount appears in the text. Self-transfers
+    are skipped. This catches omissions, which the faithfulness check cannot see.
+    """
+    mentioned = {round(n, 2) for n in _numbers(text)}
+    missing = []
+    for t in pack["transactions"]:
+        if t["direction"].startswith("SELF"):
+            continue
+        if not {round(t["amount_usd"], 2), round(t["amount_native"], 2)} & mentioned:
+            missing.append(f"{t['direction']} {t['amount_usd']} USD on {t['ts'][:10]}")
+    return missing
+
+
+def check_line(text, pack):
+    """One-line result of both checks, as written under each case summary."""
+    issues, missing = faithfulness_check(text, pack), coverage_check(text, pack)
+    parts = ["all numbers traced to evidence" if not issues else "UNSUPPORTED numbers: " + ", ".join(issues)]
+    shown = sum(not t["direction"].startswith("SELF") for t in pack["transactions"])
+    parts.append(f"{shown - len(missing)} of {shown} transactions mentioned"
+                 + ("" if not missing else "; not mentioned: " + "; ".join(missing)))
+    return "*Faithfulness check: " + parts[0] + ". Coverage check: " + parts[1] + "*"
 
 
 def main():
@@ -153,10 +197,8 @@ def main():
     for _, alert in alerts.iterrows():
         pack = evidence_pack(alert, feats, tx)
         text = summarise_with_llm(pack) if use_llm else summarise_with_template(pack)
-        issues = faithfulness_check(text, pack)
         out += [f"## Alert #{alert['rank']}: {alert.account}  (label: {'laundering' if alert.label else 'clean'})\n",
-                text, "",
-                f"*Faithfulness check: {'all numbers traced to evidence' if not issues else 'UNSUPPORTED numbers: ' + ', '.join(issues)}*\n"]
+                text, "", check_line(text, pack) + "\n"]
         json.dump(pack, open(f"outputs/evidence/{alert.account}.json", "w"), indent=2, default=str)
     open("outputs/case_summaries.md", "w").write("\n".join(out))
     print("Saved outputs/case_summaries.md")
