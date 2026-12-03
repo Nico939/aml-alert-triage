@@ -73,10 +73,18 @@ python src/llm_summary.py 5
 
 ## Scaling with PySpark on Databricks
 
-`src/spark_features.py` re-implements data preparation and the 39 features with Spark DataFrames, and `databricks/aml_pyspark_databricks.py` runs the pipeline on Databricks (Free Edition, serverless): raw CSV in a Unity Catalog volume → Delta tables for transactions, weekly features and the alert queue, with the XGBoost run tracked in MLflow.
+`src/spark_features.py` re-implements data preparation and the 39 features with Spark DataFrames, and [`databricks/aml_pyspark_databricks.ipynb`](databricks/aml_pyspark_databricks.ipynb) (with run outputs) runs the pipeline on Databricks (Free Edition, serverless): raw CSV in a Unity Catalog volume → Delta tables for transactions, weekly features and the alert queue, with the XGBoost run tracked in MLflow.
 
 - **Parity check**: the Spark features reproduce the pandas version exactly (404,273 train accounts, 2,799 positives), and the rules baseline gives identical metrics on both platforms
 - **XGBoost on Databricks**: PR-AUC 0.210, precision@500 0.704 (vs 0.211 and 0.726 locally). The small gap comes from XGBoost version and hardware differences in tree building, not from the features
+
+MLflow run (parameters and test-week metrics):
+
+![MLflow run](databricks/figures/mlflow_run.png)
+
+Delta tables and the raw-data volume in Unity Catalog:
+
+![Unity Catalog tables](databricks/figures/unity_catalog_tables.png)
 
 At 5M rows pandas is enough; the Spark version shows how the same logic runs when transaction volumes reach bank scale.
 
@@ -96,6 +104,8 @@ At 5M rows pandas is enough; the Spark version shows how the same logic runs whe
 │   ├── train.py          # rules, Isolation Forest, XGBoost, ablation, metrics, alert queue
 │   ├── llm_summary.py    # evidence packs, LLM summaries, faithfulness check
 │   └── spark_features.py # PySpark version of data prep and features
-├── databricks/           # Databricks notebook: Delta tables, MLflow tracking
+├── databricks/
+│   ├── aml_pyspark_databricks.ipynb  # Databricks notebook with outputs: Delta tables, MLflow tracking
+│   └── figures/                      # MLflow run and Unity Catalog screenshots
 └── outputs/              # metrics, figures, alert queue, case summaries, evidence packs
 ```
